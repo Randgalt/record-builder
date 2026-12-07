@@ -907,7 +907,8 @@ class InternalRecordBuilderProcessor {
          *
          * private T p;
          */
-        var fieldSpecBuilder = FieldSpec.builder(component.typeName(), component.name(), Modifier.PRIVATE);
+        var fieldSpecBuilder = FieldSpec.builder(applyBuilderNullable(component.typeName()), component.name(),
+                Modifier.PRIVATE);
 
         CodeBlock initializer = initializers.get(component.name());
         if (initializer != null) {
@@ -1082,6 +1083,9 @@ class InternalRecordBuilderProcessor {
          */
         var returnType = metaData.inheritComponentAnnotations()
                 ? getAnnotatedTypeName(component, ElementType.METHOD, processingEnv) : component.typeName();
+        if (!(metaData.inheritComponentAnnotations() && isNullableAnnotated(component))) {
+            returnType = applyBuilderNullable(returnType);
+        }
         var methodSpecBuilder = MethodSpec.methodBuilder(prefixedName(component, true))
                 .addJavadoc("Return the current value for the {@code $L} record component in the builder\n",
                         component.name())
@@ -1089,6 +1093,14 @@ class InternalRecordBuilderProcessor {
                 .addCode(checkReturnShim(component));
         addAccessorAnnotations(component, methodSpecBuilder, __ -> true);
         builder.addMethod(methodSpecBuilder.build());
+    }
+
+    private TypeName applyBuilderNullable(TypeName type) {
+        if (!metaData.addNullableAnnotationToFieldsAndGetters() || metaData.nullableAnnotationClass().isEmpty()
+                || type.isPrimitive()) {
+            return type;
+        }
+        return type.annotated(AnnotationSpec.builder(ClassName.bestGuess(metaData.nullableAnnotationClass())).build());
     }
 
     private CodeBlock checkReturnShim(RecordClassType component) {

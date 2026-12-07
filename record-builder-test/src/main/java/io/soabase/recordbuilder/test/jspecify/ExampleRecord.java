@@ -19,7 +19,7 @@ import io.soabase.recordbuilder.core.RecordBuilder;
 import org.jspecify.annotations.Nullable;
 
 @RecordBuilder
-@RecordBuilder.Options(defaultNotNull = true)
+@RecordBuilder.Options(defaultNotNull = true, nullableAnnotationClass = "org.jspecify.annotations.Nullable", addNullableAnnotationToFieldsAndGetters = true)
 public record ExampleRecord(String nonNullValue, @Nullable String nullableValue,
         ExampleRecord.@Nullable ExampleInnerType innerType) {
     public enum ExampleInnerType {
