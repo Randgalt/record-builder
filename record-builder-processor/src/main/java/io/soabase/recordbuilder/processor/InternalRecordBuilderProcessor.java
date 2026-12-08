@@ -592,8 +592,7 @@ class InternalRecordBuilderProcessor {
     }
 
     private boolean isNullableAnnotated(RecordClassType component) {
-        return component.getAccessorAnnotations().stream().anyMatch(annotation -> nullablePattern
-                .matcher(annotation.getAnnotationType().asElement().getSimpleName().toString()).matches());
+        return hasAnnotationMatching(nullablePattern, component.getAccessorAnnotations());
     }
 
     private void addAllArgsConstructor() {

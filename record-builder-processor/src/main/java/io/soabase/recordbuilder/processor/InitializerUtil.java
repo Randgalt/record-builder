@@ -19,19 +19,23 @@ import com.palantir.javapoet.CodeBlock;
 import io.soabase.recordbuilder.core.RecordBuilder;
 
 import javax.annotation.processing.ProcessingEnvironment;
+import javax.lang.model.AnnotatedConstruct;
 import javax.lang.model.element.*;
 import javax.lang.model.type.TypeMirror;
 import javax.tools.Diagnostic;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static io.soabase.recordbuilder.processor.ElementUtils.getAnnotationValue;
 import static io.soabase.recordbuilder.processor.ElementUtils.getStringAttribute;
+import static io.soabase.recordbuilder.processor.ElementUtils.hasAnnotationMatching;
 
 class InitializerUtil {
-    static Map<String, CodeBlock> detectInitializers(ProcessingEnvironment processingEnv, TypeElement record) {
+    static Map<String, CodeBlock> detectInitializers(ProcessingEnvironment processingEnv, TypeElement record,
+            RecordBuilder.Options metaData) {
         TypeCompatibilityChecker typeCompatibilityChecker = new TypeCompatibilityChecker(processingEnv);
 
         return record.getEnclosedElements().stream().flatMap(element -> {
@@ -53,11 +57,15 @@ class InitializerUtil {
                         TypeMirror erasedSourceElement = processingEnv.getTypeUtils().erasure(sourceElement.asType());
                         if ((enclosedElement.getKind() == ElementKind.METHOD) && typeCompatibilityChecker
                                 .canAssignMethodReturnToField((ExecutableElement) enclosedElement, element.asType())) {
+                            checkNotNullInitializer(processingEnv, metaData, element, enclosedElement,
+                                    ((ExecutableElement) enclosedElement).getReturnType());
                             return Stream.of(CodeBlock.builder().add("$T.$L()", erasedSourceElement, name).build());
                         }
 
                         if ((enclosedElement.getKind() == ElementKind.FIELD)
                                 && isValid(processingEnv, element, (VariableElement) enclosedElement)) {
+                            checkNotNullInitializer(processingEnv, metaData, element, enclosedElement,
+                                    enclosedElement.asType());
                             return Stream.of(CodeBlock.builder().add("$T.$L", erasedSourceElement, name).build());
                         }
 
@@ -71,6 +79,29 @@ class InitializerUtil {
 
             return initializer.map(codeBlock -> Map.entry(element.getSimpleName().toString(), codeBlock)).stream();
         }).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    /**
+     * A non-null component (see {@link RecordBuilder.Options#addNullableAnnotationToFieldsAndGetters()}) must not use
+     * an initializer that is declared as nullable
+     */
+    private static void checkNotNullInitializer(ProcessingEnvironment processingEnv, RecordBuilder.Options metaData,
+            Element element, Element initializer, TypeMirror initializerType) {
+        if (!metaData.addNullableAnnotationToFieldsAndGetters()) {
+            return;
+        }
+        var nullablePattern = Pattern.compile(metaData.nullablePattern());
+        if (isNullable(nullablePattern, initializer, initializerType)
+                && !isNullable(nullablePattern, element, element.asType())) {
+            processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR,
+                    "Initializer \"" + initializer.getSimpleName() + "\" is nullable but the component is not",
+                    element);
+        }
+    }
+
+    private static boolean isNullable(Pattern nullablePattern, AnnotatedConstruct... constructs) {
+        return Stream.of(constructs)
+                .anyMatch(construct -> hasAnnotationMatching(nullablePattern, construct.getAnnotationMirrors()));
     }
 
     private static boolean isValid(ProcessingEnvironment processingEnv, Element element,
