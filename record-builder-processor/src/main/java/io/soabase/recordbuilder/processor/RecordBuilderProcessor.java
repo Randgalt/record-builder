@@ -247,7 +247,8 @@ public class RecordBuilderProcessor extends AbstractProcessor {
                     generateName(typeElement, deconstructorProcessor.recordClassType(), metaData.suffix(),
                             metaData.prefixEnclosingClassNames()),
                     typeElement.getTypeParameters());
-            Map<String, CodeBlock> initializers = InitializerUtil.detectInitializers(processingEnv, typeElement);
+            Map<String, CodeBlock> initializers = InitializerUtil.detectInitializers(processingEnv, typeElement,
+                    metaData);
             RecordFacade recordFacade = new RecordFacade(element, deconstructorProcessor.packageName(),
                     deconstructorProcessor.recordClassType(), builderClassType, deconstructorProcessor.typeVariables(),
                     deconstructorProcessor.recordComponents(), initializers, typeElement.getModifiers(), true);

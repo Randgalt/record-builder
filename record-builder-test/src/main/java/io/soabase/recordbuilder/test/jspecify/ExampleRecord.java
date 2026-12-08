@@ -19,10 +19,20 @@ import io.soabase.recordbuilder.core.RecordBuilder;
 import org.jspecify.annotations.Nullable;
 
 @RecordBuilder
-@RecordBuilder.Options(defaultNotNull = true)
+@RecordBuilder.Options(defaultNotNull = true, nullableAnnotationClass = "org.jspecify.annotations.Nullable", addNullableAnnotationToFieldsAndGetters = true)
 public record ExampleRecord(String nonNullValue, @Nullable String nullableValue,
-        ExampleRecord.@Nullable ExampleInnerType innerType) {
+        ExampleRecord.@Nullable ExampleInnerType innerType,
+        @RecordBuilder.Initializer("nonNullInitializer") String nonNullWithInitializer,
+        @RecordBuilder.Initializer("nullableInitializer") @Nullable String nullableWithInitializer) {
     public enum ExampleInnerType {
         ONE, TWO, THREE
+    }
+
+    static String nonNullInitializer() {
+        return "abc";
+    }
+
+    static @Nullable String nullableInitializer() {
+        return null;
     }
 }

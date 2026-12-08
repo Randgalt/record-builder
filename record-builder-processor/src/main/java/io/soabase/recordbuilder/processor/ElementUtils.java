@@ -26,10 +26,12 @@ import javax.lang.model.element.*;
 import javax.lang.model.type.TypeMirror;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Target;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -94,6 +96,11 @@ public class ElementUtils {
             ElementType elementType) {
         List<String> targetTypes = ElementUtils.getAnnotationTargetTypes(processingEnv, annotationMirror);
         return targetTypes.contains(elementType.name());
+    }
+
+    public static boolean hasAnnotationMatching(Pattern pattern, Collection<? extends AnnotationMirror> annotations) {
+        return annotations.stream().anyMatch(annotation -> pattern
+                .matcher(annotation.getAnnotationType().asElement().getSimpleName().toString()).matches());
     }
 
     public static TypeName getAnnotatedTypeName(RecordClassType component, ElementType target,

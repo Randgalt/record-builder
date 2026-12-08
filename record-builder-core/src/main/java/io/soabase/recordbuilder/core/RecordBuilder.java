@@ -153,6 +153,13 @@ public @interface RecordBuilder {
         String nullableAnnotationClass() default "";
 
         /**
+         * If true (and {@link #nullableAnnotationClass()} is set), the builder's fields and getters (for non-primitive
+         * components) are annotated with {@link #nullableAnnotationClass()} as their values may not have been set yet.
+         * Only {@code TYPE_USE} annotations (e.g. JSpecify's {@code @Nullable}) are supported.
+         */
+        boolean addNullableAnnotationToFieldsAndGetters() default false;
+
+        /**
          * Add not-null checks for record components annotated with any annotation named either "NotNull", "NoNull", or
          * "NonNull" (see {@link #interpretNotNullsPattern()} for the actual regex matching pattern).
          */
