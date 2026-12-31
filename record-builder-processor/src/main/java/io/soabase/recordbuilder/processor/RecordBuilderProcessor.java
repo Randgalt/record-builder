@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import static io.soabase.recordbuilder.processor.ElementUtils.generateName;
 
@@ -42,6 +43,7 @@ public class RecordBuilderProcessor extends AbstractProcessor {
     private static final String RECORD_BUILDER_INCLUDE = RecordBuilder.Include.class.getName().replace('$', '.');
     private static final String RECORD_INTERFACE = RecordInterface.class.getName();
     private static final String RECORD_INTERFACE_INCLUDE = RecordInterface.Include.class.getName().replace('$', '.');
+    static final String RECORD_BUILDER_OPTIONS = RecordBuilder.Options.class.getName().replace('$', '.');
     private static final String DECONSTRUCTOR = RecordBuilder.Deconstructor.class.getName().replace('$', '.');
 
     static final AnnotationSpec generatedRecordBuilderAnnotation = AnnotationSpec.builder(Generated.class)
@@ -115,9 +117,14 @@ public class RecordBuilderProcessor extends AbstractProcessor {
     }
 
     private RecordBuilder.Options getMetaData(Element element) {
-        var recordSpecificMetaData = element.getAnnotation(RecordBuilder.Options.class);
-        return (recordSpecificMetaData != null) ? recordSpecificMetaData
-                : RecordBuilderOptions.build(processingEnv.getOptions());
+        var compilerOptions = processingEnv.getOptions();
+        return ElementUtils.findAnnotationMirror(processingEnv, element, RECORD_BUILDER_OPTIONS).map(mirror -> {
+            // getElementValues() omits defaulted attributes, which is the only way to tell them from explicit ones
+            var explicitAttributes = mirror.getElementValues().keySet().stream()
+                    .map(attribute -> attribute.getSimpleName().toString()).collect(Collectors.toUnmodifiableSet());
+            return RecordBuilderOptions.build(compilerOptions, element.getAnnotation(RecordBuilder.Options.class),
+                    explicitAttributes);
+        }).orElseGet(() -> RecordBuilderOptions.build(compilerOptions));
     }
 
     private void processIncludes(Element element, RecordBuilder.Options metaData, String annotationClass) {

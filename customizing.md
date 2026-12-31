@@ -70,6 +70,14 @@ E.g.
 public record MyRecord(String s){}
 ```
 
+`@RecordBuilder.Options` only overrides the attributes it sets. Each attribute is resolved in this order:
+
+1. the value set in `@RecordBuilder.Options`, even if it is the same as the attribute's default
+2. the `-A` option of the same name, if you [customized the entire build](#customize-an-entire-build)
+3. the attribute's default
+
+_Note: prior to version 54, all `-A` options were ignored for records annotated with `@RecordBuilder.Options`._
+
 ## Create a custom annotation
 
 Using `@RecordBuilder.Template` you can create your own RecordBuilder annotation
@@ -89,7 +97,8 @@ public @interface MyCoRecordBuilder {
 ```
 
 Now, you can use `@MyCoRecordBuilder` instead of `@RecordBuilder` and the record
-will be built with options as specified.
+will be built with options as specified. Templates are self-contained: `-A` options are ignored and any attribute that
+the template doesn't set has its default value.
 
 Note: the template mechanism also supports `@RecordInterface` templates via the `asRecordInterface` attribute.
 When it is set a `@RecordInterface` template is created instead.
