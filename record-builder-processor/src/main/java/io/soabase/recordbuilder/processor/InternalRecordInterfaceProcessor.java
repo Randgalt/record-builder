@@ -30,6 +30,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static io.soabase.recordbuilder.processor.ElementUtils.generateName;
+import static io.soabase.recordbuilder.processor.RecordBuilderProcessor.RECORD_BUILDER_OPTIONS;
 import static io.soabase.recordbuilder.processor.RecordBuilderProcessor.generatedRecordInterfaceAnnotation;
 import static io.soabase.recordbuilder.processor.RecordBuilderProcessor.recordBuilderGeneratedAnnotation;
 
@@ -85,13 +86,13 @@ class InternalRecordInterfaceProcessor {
                     iface.getTypeParameters());
             builder.addAnnotation(RecordBuilder.class);
             builder.addSuperinterface(builderClassType.typeName());
+            // In the later round that processes the generated record, attributes missing here fall back to the compiler
+            // options. So, explicit values that equal the default must be kept and templates expanded completely.
             if (fromTemplate) {
-                builder.addAnnotation(AnnotationSpec.get(metaData));
+                builder.addAnnotation(AnnotationSpec.get(metaData, true));
             } else {
-                var options = iface.getAnnotation(RecordBuilder.Options.class);
-                if (options != null) {
-                    builder.addAnnotation(AnnotationSpec.get(options));
-                }
+                ElementUtils.findAnnotationMirror(processingEnv, iface, RECORD_BUILDER_OPTIONS)
+                        .ifPresent(options -> builder.addAnnotation(AnnotationSpec.get(options)));
             }
         }
 

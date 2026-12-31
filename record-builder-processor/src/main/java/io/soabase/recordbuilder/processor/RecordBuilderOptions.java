@@ -28,9 +28,17 @@ class RecordBuilderOptions {
     private static final Map<String, Object> defaultValues = buildDefaultValues();
 
     static RecordBuilder.Options build(Map<String, String> options) {
+        return build(options, null, Set.of());
+    }
+
+    static RecordBuilder.Options build(Map<String, String> options, RecordBuilder.Options annotation,
+            Set<String> annotationAttributes) {
         return (RecordBuilder.Options) Proxy.newProxyInstance(RecordBuilderOptions.class.getClassLoader(),
                 new Class[] { RecordBuilder.Options.class }, (proxy, method, args) -> {
                     var name = method.getName();
+                    if (annotationAttributes.contains(name)) {
+                        return method.invoke(annotation);
+                    }
                     var defaultValue = defaultValues.get(name);
                     var option = options.get(name);
                     if (option != null) {
