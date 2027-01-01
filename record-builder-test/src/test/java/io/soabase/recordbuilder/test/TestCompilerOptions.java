@@ -140,6 +140,30 @@ class TestCompilerOptions {
         assertThat(builder).contains("SampleRecordBuilder builder()", "SampleRecord make()").doesNotContain("create()");
     }
 
+    @Test
+    void nullableTypeUseAnnotationOnQualifiedEqualsParameter() throws IOException {
+        var builder = generate("SampleBuilder", """
+                @RecordBuilder
+                public record Sample<Object>(Object value) {}
+                """, "-AnullableAnnotationClass=org.jspecify.annotations.Nullable");
+
+        assertThat(builder).contains("boolean equals(java.lang. @Nullable Object o)");
+    }
+
+    @Test
+    void nullableParameterAnnotationOnQualifiedEqualsParameter() throws IOException {
+        var builder = generate("SampleBuilder", """
+                @java.lang.annotation.Target(java.lang.annotation.ElementType.PARAMETER)
+                @interface ParameterNullable {}
+
+                @RecordBuilder
+                @RecordBuilder.Options(nullableAnnotationClass = "sample.ParameterNullable")
+                public record Sample<Object>(Object value) {}
+                """);
+
+        assertThat(builder).contains("boolean equals(@ParameterNullable java.lang.Object o)");
+    }
+
     private String generate(String generatedClass, String source, String... compilerOptions) throws IOException {
         var sourceFile = Files.writeString(directory.resolve("Sample.java"), """
                 package sample;
