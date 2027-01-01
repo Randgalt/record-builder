@@ -25,6 +25,7 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import java.lang.annotation.ElementType;
+import java.lang.annotation.Target;
 import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -682,10 +683,31 @@ class InternalRecordBuilderProcessor {
         });
         codeBuilder.add(")");
 
-        var methodSpec = MethodSpec.methodBuilder("equals").addParameter(Object.class, "o")
+        var methodSpec = MethodSpec.methodBuilder("equals").addParameter(equalsParameter())
                 .addModifiers(Modifier.PUBLIC).addAnnotation(generatedRecordBuilderAnnotation)
                 .addAnnotation(Override.class).returns(TypeName.BOOLEAN).addStatement(codeBuilder.build()).build();
         builder.addMethod(methodSpec);
+    }
+
+    private ParameterSpec equalsParameter() {
+        var objectType = TypeName.get(Object.class);
+        var nullableClass = metaData.nullableAnnotationClass();
+        if (!nullableClass.isEmpty()) {
+            var annotationType = processingEnv.getElementUtils().getTypeElement(nullableClass);
+            var target = (annotationType != null) ? annotationType.getAnnotation(Target.class) : null;
+            if (target != null) {
+                var targets = List.of(target.value());
+                if (targets.contains(ElementType.TYPE_USE) && !targets.contains(ElementType.PARAMETER)) {
+                    // Attach type-use-only annotations to the type so qualified names are valid.
+                    var annotation = AnnotationSpec.builder(ClassName.get(annotationType)).build();
+                    return ParameterSpec.builder(objectType.annotated(annotation), "o").build();
+                }
+            }
+        }
+
+        var parameter = ParameterSpec.builder(objectType, "o");
+        addNullableAnnotation(parameter);
+        return parameter.build();
     }
 
     private void addBuildMethod() {
