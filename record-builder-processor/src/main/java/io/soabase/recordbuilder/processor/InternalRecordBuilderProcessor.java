@@ -592,8 +592,7 @@ class InternalRecordBuilderProcessor {
     }
 
     private boolean isNullableAnnotated(RecordClassType component) {
-        return component.getAccessorAnnotations().stream().anyMatch(annotation -> nullablePattern
-                .matcher(annotation.getAnnotationType().asElement().getSimpleName().toString()).matches());
+        return hasAnnotationMatching(nullablePattern, component.getAccessorAnnotations());
     }
 
     private void addAllArgsConstructor() {
@@ -901,13 +900,14 @@ class InternalRecordBuilderProcessor {
         builder.addMethod(methodSpec);
     }
 
-    private void add1Field(ClassType component) {
+    private void add1Field(RecordClassType component) {
         /*
          * For a single record component, add a field similar to:
          *
          * private T p;
          */
-        var fieldSpecBuilder = FieldSpec.builder(component.typeName(), component.name(), Modifier.PRIVATE);
+        var fieldSpecBuilder = FieldSpec.builder(applyBuilderNullable(component, component.typeName()), component.name(),
+                Modifier.PRIVATE);
 
         CodeBlock initializer = initializers.get(component.name());
         if (initializer != null) {
@@ -1082,6 +1082,9 @@ class InternalRecordBuilderProcessor {
          */
         var returnType = metaData.inheritComponentAnnotations()
                 ? getAnnotatedTypeName(component, ElementType.METHOD, processingEnv) : component.typeName();
+        if (!(metaData.inheritComponentAnnotations() && isNullableAnnotated(component))) {
+            returnType = applyBuilderNullable(component, returnType);
+        }
         var methodSpecBuilder = MethodSpec.methodBuilder(prefixedName(component, true))
                 .addJavadoc("Return the current value for the {@code $L} record component in the builder\n",
                         component.name())
@@ -1089,6 +1092,18 @@ class InternalRecordBuilderProcessor {
                 .addCode(checkReturnShim(component));
         addAccessorAnnotations(component, methodSpecBuilder, __ -> true);
         builder.addMethod(methodSpecBuilder.build());
+    }
+
+    private TypeName applyBuilderNullable(RecordClassType component, TypeName type) {
+        if (!metaData.addNullableAnnotationToFieldsAndGetters() || metaData.nullableAnnotationClass().isEmpty()
+                || type.isPrimitive()) {
+            return type;
+        }
+        // a non-null component with an initializer always holds a non-null value
+        if (initializers.containsKey(component.name()) && !isNullableAnnotated(component)) {
+            return type;
+        }
+        return type.annotated(AnnotationSpec.builder(ClassName.bestGuess(metaData.nullableAnnotationClass())).build());
     }
 
     private CodeBlock checkReturnShim(RecordClassType component) {

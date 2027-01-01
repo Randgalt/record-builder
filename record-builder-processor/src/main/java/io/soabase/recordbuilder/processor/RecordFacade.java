@@ -44,7 +44,7 @@ record RecordFacade(Element element, String packageName, ClassType recordClassTy
         List<TypeVariableName> typeVariables = record.getTypeParameters().stream().map(TypeVariableName::get)
                 .collect(Collectors.toList());
         List<RecordClassType> recordComponents = buildRecordComponents(processingEnv, record);
-        Map<String, CodeBlock> initializers = InitializerUtil.detectInitializers(processingEnv, record);
+        Map<String, CodeBlock> initializers = InitializerUtil.detectInitializers(processingEnv, record, metaData);
 
         return new RecordFacade(record, packageName, recordClassType, builderClassType, typeVariables, recordComponents,
                 initializers, record.getModifiers(), recordActualPackage.equals(packageName));
