@@ -47,22 +47,13 @@ class InitializerUtil {
             var name = getStringAttribute(value.get(), "");
             var sourceElement = findSourceElement(processingEnv, record, source);
 
-            Optional<CodeBlock> initializer = sourceElement.getEnclosedElements().stream()
-                    .filter(enclosedElement -> enclosedElement.getSimpleName().toString().equals(name))
-                    .flatMap(enclosedElement -> {
-                        TypeMirror erasedSourceElement = processingEnv.getTypeUtils().erasure(sourceElement.asType());
-                        if ((enclosedElement.getKind() == ElementKind.METHOD) && typeCompatibilityChecker
-                                .canAssignMethodReturnToField((ExecutableElement) enclosedElement, element.asType())) {
-                            return Stream.of(CodeBlock.builder().add("$T.$L()", erasedSourceElement, name).build());
-                        }
-
-                        if ((enclosedElement.getKind() == ElementKind.FIELD)
-                                && isValid(processingEnv, element, (VariableElement) enclosedElement)) {
-                            return Stream.of(CodeBlock.builder().add("$T.$L", erasedSourceElement, name).build());
-                        }
-
-                        return Stream.of();
-                    }).findFirst();
+            Optional<CodeBlock> initializer = findInitializer(processingEnv, typeCompatibilityChecker, element,
+                    sourceElement, name);
+            if (initializer.isEmpty() && source.isEmpty()
+                    && processingEnv.getTypeUtils().asElement(element.asType()) instanceof TypeElement enumElement
+                    && enumElement.getKind() == ElementKind.ENUM) {
+                initializer = findInitializer(processingEnv, typeCompatibilityChecker, element, enumElement, name);
+            }
 
             if (initializer.isEmpty()) {
                 processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR,
@@ -71,6 +62,27 @@ class InitializerUtil {
 
             return initializer.map(codeBlock -> Map.entry(element.getSimpleName().toString(), codeBlock)).stream();
         }).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    private static Optional<CodeBlock> findInitializer(ProcessingEnvironment processingEnv,
+            TypeCompatibilityChecker typeCompatibilityChecker, Element element, TypeElement sourceElement, String name) {
+        return sourceElement.getEnclosedElements().stream()
+                .filter(enclosedElement -> enclosedElement.getSimpleName().toString().equals(name))
+                .flatMap(enclosedElement -> {
+                    TypeMirror erasedSourceElement = processingEnv.getTypeUtils().erasure(sourceElement.asType());
+                    if ((enclosedElement.getKind() == ElementKind.METHOD) && typeCompatibilityChecker
+                            .canAssignMethodReturnToField((ExecutableElement) enclosedElement, element.asType())) {
+                        return Stream.of(CodeBlock.builder().add("$T.$L()", erasedSourceElement, name).build());
+                    }
+
+                    if (((enclosedElement.getKind() == ElementKind.FIELD)
+                            || (enclosedElement.getKind() == ElementKind.ENUM_CONSTANT))
+                            && isValid(processingEnv, element, (VariableElement) enclosedElement)) {
+                        return Stream.of(CodeBlock.builder().add("$T.$L", erasedSourceElement, name).build());
+                    }
+
+                    return Stream.of();
+                }).findFirst();
     }
 
     private static boolean isValid(ProcessingEnvironment processingEnv, Element element,
