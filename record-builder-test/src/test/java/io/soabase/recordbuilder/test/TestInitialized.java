@@ -29,4 +29,12 @@ class TestInitialized {
         Assertions.assertEquals(Initialized.AltSource.defaultAltName(), initialized.altName());
         Assertions.assertEquals(Optional.empty(), initialized.dummy());
     }
+
+    @Test
+    void testEnumInitialized() {
+        var initialized = EnumInitializedBuilder.builder().build();
+        Assertions.assertEquals(EnumInitialized.Mode.STANDARD, initialized.mode());
+        Assertions.assertEquals(EnumInitialized.Mode.CUSTOM, initialized.fromField());
+        Assertions.assertEquals(EnumInitialized.Mode.CUSTOM, initialized.overridden());
+    }
 }
